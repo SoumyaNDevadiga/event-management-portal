@@ -1,5 +1,15 @@
-node_modules/
-.env
+# Ignore Node.js dependencies
+**/node_modules/
+
+# Ignore .env files (contains secret keys!)
+**/.env
+
+# Ignore production build files
+**/dist/
+
+# Ignore Vite-specific cache
+**/.vite/
+
+# Ignore OS-specific files
 .DS_Store
-dist/
-.vscode/
+*.local

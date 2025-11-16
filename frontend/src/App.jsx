@@ -834,7 +834,7 @@ const AdminWrapper = ({ children, page, setPage, handleLogout, user }) => {
           <AdminSidebarLink icon={<Users />} label="Participants" active={page === 'admin/participants'} onClick={() => setPage('admin/participants')} />
           <AdminSidebarLink icon={<MessageSquare />} label="Support" active={page === 'admin/support'} onClick={() => setPage('admin/support')} />
           <AdminSidebarLink icon={<BarChart2 />} label="Analytics" active={page === 'admin/analytics'} onClick={() => setPage('admin/analytics')} />
-          <AdminSidebarLink icon={<Settings />} label="Settings" active={page === 'admin/settings'} onClick={() => setPage('admin/settings')} />
+          <AdminSidebarLink icon={<Settings />} label="Settings" active={page ==='admin/settings'} onClick={() => setPage('admin/settings')} />
         </div>
         <div className="p-4 border-t border-gray-700">
           <AdminSidebarLink icon={<LogOut />} label="Logout" onClick={handleLogout} />
@@ -908,10 +908,12 @@ const AdminDashboard = ({ setPage }) => {
   });
   const [upcomingEvents, setUpcomingEvents] = useState([]);
   const [recentQueries, setRecentQueries] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   // --- REFRESH LOGIC REMOVED ---
   const fetchData = async () => {
     try {
+      setLoading(true);
       const [statsData, eventsData, queriesData] = await Promise.all([
         apiRequest('/admin/stats'),
         apiRequest('/events'),
@@ -922,6 +924,8 @@ const AdminDashboard = ({ setPage }) => {
       setRecentQueries(queriesData.slice(0, 3));
     } catch (error) {
       console.error("Failed to fetch dashboard data:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -929,6 +933,8 @@ const AdminDashboard = ({ setPage }) => {
     fetchData(); // Fetch once on mount
   }, []);
   // --- END REFRESH LOGIC ---
+
+  if (loading) return <p>Loading dashboard...</p>;
 
   return (
     <div className="space-y-8">
@@ -1330,14 +1336,18 @@ const AdminEventCard = ({ event, openModal, onDelete }) => (
 
 const AdminParticipants = () => {
   const [participants, setParticipants] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   // --- REFRESH LOGIC REMOVED ---
   const fetchParticipants = async () => {
     try {
+      setLoading(true);
       const data = await apiRequest('/participants');
       setParticipants(data);
     } catch (error) {
       console.error("Failed to fetch participants:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -1417,14 +1427,18 @@ const AdminParticipants = () => {
 
 const AdminSupport = ({ openModal }) => {
   const [queries, setQueries] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   // --- REFRESH LOGIC REMOVED ---
   const fetchAllQueries = async () => {
     try {
+      setLoading(true);
       const data = await apiRequest('/support-queries');
       setQueries(data);
     } catch (error) {
       console.error("Failed to fetch all queries:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -1443,7 +1457,7 @@ const AdminSupport = ({ openModal }) => {
           <h3 className="text-lg font-semibold text-gray-800">Inbox</h3>
         </div>
         <div className="divide-y divide-gray-200">
-          {queries.map(query => (
+          {loading ? <p className="p-4">Loading...</p> : queries.map(query => (
             <div key={query.id} className="flex items-center justify-between p-4">
               <div>
                 <h4 className="font-semibold text-gray-800">{query.subject}</h4>
