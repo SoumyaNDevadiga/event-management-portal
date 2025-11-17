@@ -176,18 +176,31 @@ export default function App() {
     setSelectedQuery(null);
   };
 
-  // --- *** FIXED PAGE ROUTING *** ---
+  // --- *** PERFORMANCE FIX: PAGE ROUTING *** ---
+  // This function now renders all components at once and uses CSS 'hidden'
+  // to toggle them. This stops the slow re-loading on every click.
   const renderPage = () => {
     // User Pages
     if (page.startsWith('user/')) {
       if (!user || user.role !== 'user') return <LoginPage onLogin={handleLogin} setPage={setPage} />; // Security check
       return (
         <UserWrapper user={user} page={page} setPage={setPage} handleLogout={handleLogout} openModal={openModal}>
-          {page === 'user/home' && <UserHome openModal={openModal} />}
-          {page === 'user/myevents' && <UserMyEvents />}
-          {page === 'user/feedback' && <UserFeedback />}
-          {page === 'user/support' && <UserSupport openModal={openModal} />}
-          {page === 'user/settings' && <UserSettings user={user} onProfileUpdate={setUser} />}
+          {/* All components are rendered, but only the active one is 'block' */}
+          <div className={page === 'user/home' ? 'block' : 'hidden'}>
+            <UserHome openModal={openModal} />
+          </div>
+          <div className={page === 'user/myevents' ? 'block' : 'hidden'}>
+            <UserMyEvents />
+          </div>
+          <div className={page === 'user/feedback' ? 'block' : 'hidden'}>
+            <UserFeedback />
+          </div>
+          <div className={page === 'user/support' ? 'block' : 'hidden'}>
+            <UserSupport openModal={openModal} />
+          </div>
+          <div className={page === 'user/settings' ? 'block' : 'hidden'}>
+            <UserSettings user={user} onProfileUpdate={setUser} />
+          </div>
         </UserWrapper>
       );
     }
@@ -197,13 +210,28 @@ export default function App() {
       if (!user || user.role !== 'admin') return <LoginPage onLogin={handleLogin} setPage={setPage} />; // Security check
       return (
         <AdminWrapper user={user} page={page} setPage={setPage} handleLogout={handleLogout}>
-          {page === 'admin/dashboard' && <AdminDashboard setPage={setPage} />}
-          {page === 'admin/create' && <AdminCreateEvent setPage={setPage} setNotification={setNotification} />}
-          {page === 'admin/manage' && <AdminManageEvents openModal={openModal} />}
-          {page === 'admin/participants' && <AdminParticipants />}
-          {page === 'admin/support' && <AdminSupport openModal={openModal} />}
-          {page === 'admin/analytics' && <AdminAnalytics />}
-          {page === 'admin/settings' && <AdminSettings user={user} onProfileUpdate={setUser} />}
+          {/* All components are rendered, but only the active one is 'block' */}
+          <div className={page === 'admin/dashboard' ? 'block' : 'hidden'}>
+            <AdminDashboard setPage={setPage} />
+          </div>
+          <div className={page === 'admin/create' ? 'block' : 'hidden'}>
+            <AdminCreateEvent setPage={setPage} setNotification={setNotification} />
+          </div>
+          <div className={page === 'admin/manage' ? 'block' : 'hidden'}>
+            <AdminManageEvents openModal={openModal} />
+          </div>
+          <div className={page === 'admin/participants' ? 'block' : 'hidden'}>
+            <AdminParticipants />
+          </div>
+          <div className={page === 'admin/support' ? 'block' : 'hidden'}>
+            <AdminSupport openModal={openModal} />
+          </div>
+          <div className={page === 'admin/analytics' ? 'block' : 'hidden'}>
+            <AdminAnalytics />
+          </div>
+          <div className={page === 'admin/settings' ? 'block' : 'hidden'}>
+            <AdminSettings user={user} onProfileUpdate={setUser} />
+          </div>
         </AdminWrapper>
       );
     }
@@ -1230,14 +1258,18 @@ const AdminCreateEvent = ({ eventToEdit, setPage, onClose, setNotification }) =>
 
 const AdminManageEvents = ({ openModal }) => {
   const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
   
   // --- REFRESH LOGIC REMOVED ---
   const fetchEvents = async () => {
     try {
+      setLoading(true);
       const data = await apiRequest('/events');
       setEvents(data);
     } catch (error) {
       console.error("Failed to fetch events:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -1282,11 +1314,13 @@ const AdminManageEvents = ({ openModal }) => {
       </div>
 
       {/* Event Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {events.map(event => (
-          <AdminEventCard key={event.id} event={event} openModal={openModal} onDelete={handleDelete} />
-        ))}
-      </div>
+      {loading ? <p>Loading events...</p> : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {events.map(event => (
+            <AdminEventCard key={event.id} event={event} openModal={openModal} onDelete={handleDelete} />
+          ))}
+        </div>
+      )}
     </div>
   );
 };
@@ -1395,28 +1429,32 @@ const AdminParticipants = () => {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {participants.map(p => (
-                <tr key={p.id}>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{p.full_name}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{p.event}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{p.email}</td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className={`px-3 py-1 text-xs font-semibold rounded-full ${
-                      p.status === 'Approved' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
-                    }`}>
-                      {p.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
-                    {p.status === 'Pending' && (
-                      <>
-                        <Button size="sm" variant="success" onClick={() => handleStatusUpdate(p.id, 'Approved')}>Approve</Button>
-                        {/* <Button size="sm" variant="danger">Reject</Button> */}
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {loading ? (
+                <tr><td colSpan="5" className="p-4 text-center">Loading...</td></tr>
+              ) : (
+                participants.map(p => (
+                  <tr key={p.id}>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{p.full_name}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{p.event}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{p.email}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`px-3 py-1 text-xs font-semibold rounded-full ${
+                        p.status === 'Approved' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
+                      }`}>
+                        {p.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                      {p.status === 'Pending' && (
+                        <>
+                          <Button size="sm" variant="success" onClick={() => handleStatusUpdate(p.id, 'Approved')}>Approve</Button>
+                          {/* <Button size="sm" variant="danger">Reject</Button> */}
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
