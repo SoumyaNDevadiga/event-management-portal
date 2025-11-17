@@ -233,3 +233,60 @@ npm run dev
 Your React app will now be running at http://localhost:5173 (or a similar address).
 
 Open the frontend URL (e.g., http://localhost:5173) in your browser. The application is now fully functional.
+
+
+
+-------GIT HUB-------------------
+
+____Add Changes________
+
+# 1. Add all the files you've changed (like server.js and App.jsx)
+git add .
+
+# 2. Create a new "save point" with a clear message
+# You can change the message to be more specific if you want
+git commit -m "FIX: Fixed slow dashboard loading and added email service"
+
+# 3. Push your new save to GitHub
+git push origin main
+
+
+__________As New____________
+# Get the Project from GitHub
+
+# Go to your GitHub repository page.
+
+# Click the green "< > Code" button.
+
+# Copy the HTTPS URL.
+
+# Open your terminal in the folder where you want to download your project (e.g., your Desktop or Documents folder) and run:
+
+git clone [https://github.com/YOUR-USERNAME/YOUR-REPOSITORY-NAME.git](https://github.com/YOUR-USERNAME/YOUR-REPOSITORY-NAME.git)
+
+
+# Once it's finished, navigate into the new folder:
+
+cd event-management-portal
+
+
+# Open the entire project in VS Code:
+
+code .
+
+
+___________Pull edited code______
+
+# 1. Fetch all the new changes (but don't merge them yet)
+git fetch origin
+
+# 2. Rebase your work on top of your friend's changes
+# This is a cleaner way to merge
+git rebase origin/main
+
+
+# 1. Go to your main project folder
+cd event-management-portal
+
+# 2. Pull your friend's changes
+git pull origin main
