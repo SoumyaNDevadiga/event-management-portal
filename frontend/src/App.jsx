@@ -38,7 +38,8 @@ import {
   BarChart,
   DollarSign,
   Info,
-  Image as ImageIcon // Import Image icon
+  Image as ImageIcon, // Import Image icon
+  MessageCircle // Import MessageCircle for Feedback
 } from 'lucide-react';
 
 // --- API Configuration ---
@@ -176,9 +177,7 @@ export default function App() {
     setSelectedQuery(null);
   };
 
-  // --- *** PERFORMANCE FIX: PAGE ROUTING *** ---
-  // This function now renders all components at once and uses CSS 'hidden'
-  // to toggle them. This stops the slow re-loading on every click.
+  // --- *** FIXED PAGE ROUTING *** ---
   const renderPage = () => {
     // User Pages
     if (page.startsWith('user/')) {
@@ -229,6 +228,11 @@ export default function App() {
           <div className={page === 'admin/analytics' ? 'block' : 'hidden'}>
             <AdminAnalytics />
           </div>
+          {/* --- NEW FEEDBACK PAGE --- */}
+          <div className={page === 'admin/feedback' ? 'block' : 'hidden'}>
+            <AdminFeedback />
+          </div>
+           {/* --- END NEW FEEDBACK PAGE --- */}
           <div className={page === 'admin/settings' ? 'block' : 'hidden'}>
             <AdminSettings user={user} onProfileUpdate={setUser} />
           </div>
@@ -537,7 +541,7 @@ const EventCard = ({ event, openModal }) => (
       </div>
       <div className="flex items-center justify-between mt-4">
         <span className="text-lg font-bold text-indigo-600">
-          {event.price == 0 ? 'Free' : `$${event.price}`}
+          {event.price == 0 ? 'Free' : `₹${event.price}`}
         </span>
         <Button onClick={() => openModal('viewEvent', event)} size="sm">
           Register
@@ -862,7 +866,8 @@ const AdminWrapper = ({ children, page, setPage, handleLogout, user }) => {
           <AdminSidebarLink icon={<Users />} label="Participants" active={page === 'admin/participants'} onClick={() => setPage('admin/participants')} />
           <AdminSidebarLink icon={<MessageSquare />} label="Support" active={page === 'admin/support'} onClick={() => setPage('admin/support')} />
           <AdminSidebarLink icon={<BarChart2 />} label="Analytics" active={page === 'admin/analytics'} onClick={() => setPage('admin/analytics')} />
-          <AdminSidebarLink icon={<Settings />} label="Settings" active={page ==='admin/settings'} onClick={() => setPage('admin/settings')} />
+          <AdminSidebarLink icon={<MessageCircle />} label="Feedback" active={page === 'admin/feedback'} onClick={() => setPage('admin/feedback')} />
+          <AdminSidebarLink icon={<Settings />} label="Settings" active={page === 'admin/settings'} onClick={() => setPage('admin/settings')} />
         </div>
         <div className="p-4 border-t border-gray-700">
           <AdminSidebarLink icon={<LogOut />} label="Logout" onClick={handleLogout} />
@@ -1230,7 +1235,7 @@ const AdminCreateEvent = ({ eventToEdit, setPage, onClose, setNotification }) =>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <Input id="venue" label="Venue" value={formData.venue} onChange={handleChange} required />
             <Input id="capacity" label="Max Capacity" type="number" value={formData.capacity} onChange={handleChange} required />
-            <Input id="price" label="Ticket Price ($)" type="number" value={formData.price} onChange={handleChange} required />
+            <Input id="price" label="Ticket Price (₹)" type="number" value={formData.price} onChange={handleChange} required />
           </div>
           
           {/* --- THIS IS THE NEW COMPONENT --- */}
@@ -1522,6 +1527,65 @@ const AdminSupport = ({ openModal }) => {
   );
 };
 
+// --- NEW ADMIN FEEDBACK PAGE ---
+const AdminFeedback = () => {
+  const [feedbacks, setFeedbacks] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchFeedback = async () => {
+      try {
+        setLoading(true);
+        const data = await apiRequest('/admin/feedback');
+        setFeedbacks(data);
+      } catch (error) {
+        console.error("Failed to fetch feedback:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchFeedback();
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      <h2 className="text-3xl font-bold text-gray-800">Event Feedback</h2>
+      <div className="bg-white rounded-lg shadow-md overflow-hidden">
+        <div className="p-4 border-b">
+          <h3 className="text-lg font-semibold text-gray-800">User Reviews</h3>
+        </div>
+        <div className="divide-y divide-gray-200">
+          {loading ? (
+            <p className="p-4 text-center">Loading feedback...</p>
+          ) : feedbacks.length === 0 ? (
+            <p className="p-4 text-center text-gray-500">No feedback submitted yet.</p>
+          ) : (
+            feedbacks.map((item) => (
+              <div key={item.id} className="p-4 hover:bg-gray-50">
+                <div className="flex justify-between items-start mb-2">
+                  <div>
+                    <h4 className="font-semibold text-gray-800">{item.event_title}</h4>
+                    <p className="text-sm text-gray-500">By {item.user_name} on {new Date(item.submitted_at).toLocaleDateString()}</p>
+                  </div>
+                  <div className="flex">
+                    {[...Array(5)].map((_, i) => (
+                      <Star
+                        key={i}
+                        className={`w-4 h-4 ${i < item.rating ? 'text-yellow-400 fill-current' : 'text-gray-300'}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <p className="text-gray-700 mt-2">{item.comment}</p>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // --- NEW ADMIN ANALYTICS PAGE ---
 const AdminAnalytics = () => {
   const [analytics, setAnalytics] = useState(null);
@@ -1777,7 +1841,7 @@ const EventDetailsModal = ({ event, onClose, setNotification }) => {
       
       <div className="flex justify-between items-center pt-4 border-t">
         <span className="text-2xl font-bold text-indigo-600">
-          {event.price == 0 ? 'Free' : `$${event.price}`}
+          {event.price == 0 ? 'Free' : `₹${event.price}`}
         </span>
         <Button size="lg" onClick={handleRegister}>Confirm Registration</Button>
       </div>

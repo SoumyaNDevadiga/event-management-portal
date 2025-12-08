@@ -7,7 +7,7 @@ const jwt = require('jsonwebtoken');
 
 // Import the middleware
 const { authenticateToken, isAdmin } = require('./authMiddleware');
-// --- NEW --- Import the email service
+// Import the email service
 const { sendWelcomeEmail, sendEventConfirmationEmail } = require('./emailService');
 
 const app = express();
@@ -29,6 +29,36 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 
+// --- AUTOMATIC STATUS UPDATER (NEW FEATURE) ---
+// This function runs every minute to check for past events
+const updateEventStatuses = async () => {
+    try {
+        // 1. Mark events as 'Completed' if their date/time has passed
+        // We combine event_date and event_time to compare against the current time (NOW())
+        const result = await pool.query(`
+            UPDATE events 
+            SET status = 'Completed' 
+            WHERE (event_date + event_time) < NOW() 
+            AND status != 'Completed'
+        `);
+        
+        if (result.rowCount > 0) {
+            console.log(`Auto-Update: Marked ${result.rowCount} events as Completed.`);
+        }
+        
+    } catch (err) {
+        console.error('Error in auto-update job:', err.message);
+    }
+};
+
+// Run the update check immediately when server starts
+updateEventStatuses();
+
+// Then run it every 60 seconds (60000 milliseconds)
+setInterval(updateEventStatuses, 60000); 
+// --- END AUTOMATIC STATUS UPDATER ---
+
+
 // --- API ROUTES ---
 
 // 1. AUTH ROUTES
@@ -43,15 +73,12 @@ app.post('/api/register', async (req, res) => {
         );
         const user = newUser.rows[0];
 
-        // --- NEW --- Send welcome email in the background
-        // We send the response to the user first so they don't have to wait.
+        // Send welcome email in the background
         res.status(201).json(user);
 
-        // Now, try to send the email.
         try {
             await sendWelcomeEmail(user.email, user.full_name);
         } catch (emailError) {
-            // Log the error, but the user is already registered.
             console.error(`Failed to send welcome email to ${user.email}:`, emailError.message);
         }
 
@@ -411,22 +438,42 @@ app.post('/api/feedback', authenticateToken, async (req, res) => {
     }
 });
 
+// --- NEW ROUTE: Get all feedback (Admin only) ---
+app.get('/api/admin/feedback', [authenticateToken, isAdmin], async (req, res) => {
+    try {
+        const feedback = await pool.query(`
+            SELECT f.id, f.rating, f.comment, f.submitted_at, 
+                   u.full_name as user_name, e.title as event_title
+            FROM feedback f
+            JOIN users u ON f.user_id = u.id
+            JOIN events e ON f.event_id = e.id
+            ORDER BY f.submitted_at DESC
+        `);
+        res.json(feedback.rows);
+    } catch (err) {
+        console.error(err.message);
+        res.status(500).json({ message: 'Error fetching feedback' });
+    }
+});
+
+
 // 7. ANALYTICS & SETTINGS ROUTES
 // Get Admin Dashboard Stats
 app.get('/api/admin/stats', [authenticateToken, isAdmin], async (req, res) => {
     try {
-        const totalEvents = await pool.query("SELECT COUNT(*) FROM events");
-        const totalRegs = await pool.query("SELECT COUNT(*) FROM registrations");
-        const pendingQueries = await pool.query("SELECT COUNT(*) FROM support_queries WHERE status = 'Pending'");
-        
-        // This is a simplified occupancy. A real one would be more complex.
-        const occupancy = await pool.query("SELECT AVG( (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) / e.capacity::float ) * 100 AS avg_occupancy FROM events e WHERE e.capacity > 0");
+        // Run queries in parallel for better performance
+        const [totalEventsResult, totalRegsResult, pendingQueriesResult, occupancyResult] = await Promise.all([
+            pool.query("SELECT COUNT(*) FROM events"),
+            pool.query("SELECT COUNT(*) FROM registrations"),
+            pool.query("SELECT COUNT(*) FROM support_queries WHERE status = 'Pending'"),
+            pool.query("SELECT AVG( (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) / e.capacity::float ) * 100 AS avg_occupancy FROM events e WHERE e.capacity > 0")
+        ]);
 
         res.json({
-            totalEvents: totalEvents.rows[0].count,
-            totalRegistrations: totalRegs.rows[0].count,
-            pendingQueries: pendingQueries.rows[0].count,
-            avgOccupancy: parseFloat(occupancy.rows[0].avg_occupancy || 0).toFixed(1)
+            totalEvents: totalEventsResult.rows[0].count,
+            totalRegistrations: totalRegsResult.rows[0].count,
+            pendingQueries: pendingQueriesResult.rows[0].count,
+            avgOccupancy: parseFloat(occupancyResult.rows[0].avg_occupancy || 0).toFixed(1)
         });
     } catch (err) {
         console.error(err.message);
@@ -437,12 +484,15 @@ app.get('/api/admin/stats', [authenticateToken, isAdmin], async (req, res) => {
 // Get data for new Admin Analytics page
 app.get('/api/admin/analytics', [authenticateToken, isAdmin], async (req, res) => {
      try {
-        const eventAnalytics = await pool.query("SELECT * FROM get_event_analytics()");
-        const userSignups = await pool.query("SELECT DATE(created_at) AS signup_date, COUNT(*) AS count FROM users GROUP BY signup_date ORDER BY signup_date ASC LIMIT 30");
+        // Run queries in parallel for better performance
+        const [eventAnalyticsResult, userSignupsResult] = await Promise.all([
+             pool.query("SELECT * FROM get_event_analytics()"),
+             pool.query("SELECT DATE(created_at) AS signup_date, COUNT(*) AS count FROM users GROUP BY signup_date ORDER BY signup_date ASC LIMIT 30")
+        ]);
 
         res.json({
-            eventAnalytics: eventAnalytics.rows,
-            userSignups: userSignups.rows
+            eventAnalytics: eventAnalyticsResult.rows,
+            userSignups: userSignupsResult.rows
         });
     } catch (err) {
         console.error(err.message);
