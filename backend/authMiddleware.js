@@ -9,8 +9,9 @@ const authenticateToken = (req, res, next) => {
 
     jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
         if (err) {
-            console.log(err);
-            return res.sendStatus(403); // Token is invalid
+            // If token is expired or invalid, send a JSON error
+            // This prevents "Failed to fetch" errors on the frontend
+            return res.status(403).json({ message: 'Session expired. Please logout and login again.' });
         }
         req.user = user; // Add the user payload ( {id, email, role} ) to the request object
         next(); // Proceed to the next middleware or route handler
